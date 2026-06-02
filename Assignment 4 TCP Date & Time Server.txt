@@ -1,0 +1,111 @@
+Assignment 4: TCP Date & Time Server
+
+server.c:
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+#include <time.h>
+
+#define PORT 8080
+
+int main()
+{
+    int server_fd, new_socket;
+    struct sockaddr_in address;
+    int addrlen = sizeof(address);
+
+    char date_time[100];
+    time_t t;
+
+    server_fd = socket(AF_INET, SOCK_STREAM, 0);
+
+    if(server_fd < 0)
+    {
+        perror("Socket Failed");
+        exit(EXIT_FAILURE);
+    }
+
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = INADDR_ANY;
+    address.sin_port = htons(PORT);
+
+    bind(server_fd,
+         (struct sockaddr *)&address,
+         sizeof(address));
+
+    listen(server_fd, 3);
+
+    printf("Server is Listening...\n");
+
+    new_socket = accept(server_fd,
+                        (struct sockaddr *)&address,
+                        (socklen_t *)&addrlen);
+
+    time(&t);
+
+    strcpy(date_time, ctime(&t));
+
+    send(new_socket,
+         date_time,
+         strlen(date_time),
+         0);
+
+    printf("Date & Time Sent: %s\n", date_time);
+
+    close(new_socket);
+    close(server_fd);
+
+    return 0;
+}
+
+
+
+client.c:
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+
+#define PORT 8080
+
+int main()
+{
+    int sock;
+    struct sockaddr_in serv_addr;
+    char buffer[100];
+
+    sock = socket(AF_INET, SOCK_STREAM, 0);
+
+    if(sock < 0)
+    {
+        perror("Socket Creation Failed");
+        exit(EXIT_FAILURE);
+    }
+
+    serv_addr.sin_family = AF_INET;
+    serv_addr.sin_port = htons(PORT);
+
+    inet_pton(AF_INET,
+              "127.0.0.1",
+              &serv_addr.sin_addr);
+
+    if(connect(sock,
+              (struct sockaddr *)&serv_addr,
+              sizeof(serv_addr)) < 0)
+    {
+        perror("Connection Failed");
+        exit(EXIT_FAILURE);
+    }
+
+    read(sock, buffer, sizeof(buffer));
+
+    printf("Received Date & Time:\n%s\n", buffer);
+
+    close(sock);
+
+    return 0;
+}

@@ -1,0 +1,140 @@
+Assignment 5: UDP Date & Time Server
+
+server.c:
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+#include <time.h>
+
+#define PORT 8080
+#define BUFFER_SIZE 1024
+
+int main()
+{
+    int sockfd;
+    struct sockaddr_in server_addr, client_addr;
+    socklen_t len;
+
+    char buffer[BUFFER_SIZE];
+    char time_str[100];
+
+    time_t t;
+
+    sockfd = socket(AF_INET, SOCK_DGRAM, 0);
+
+    if(sockfd < 0)
+    {
+        perror("Socket Creation Failed");
+        exit(EXIT_FAILURE);
+    }
+
+    memset(&server_addr, 0, sizeof(server_addr));
+
+    server_addr.sin_family = AF_INET;
+    server_addr.sin_addr.s_addr = INADDR_ANY;
+    server_addr.sin_port = htons(PORT);
+
+    if(bind(sockfd,
+           (struct sockaddr *)&server_addr,
+           sizeof(server_addr)) < 0)
+    {
+        perror("Bind Failed");
+        exit(EXIT_FAILURE);
+    }
+
+    printf("Server is running on port %d...\n", PORT);
+
+    len = sizeof(client_addr);
+
+    recvfrom(sockfd,
+             buffer,
+             BUFFER_SIZE,
+             0,
+             (struct sockaddr *)&client_addr,
+             &len);
+
+    time(&t);
+
+    strcpy(time_str, ctime(&t));
+
+    sendto(sockfd,
+           time_str,
+           strlen(time_str),
+           0,
+           (struct sockaddr *)&client_addr,
+           len);
+
+    printf("Date & Time Sent: %s\n", time_str);
+
+    close(sockfd);
+
+    return 0;
+}
+
+
+client.c:
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+
+#define PORT 8080
+#define BUFFER_SIZE 1024
+
+int main()
+{
+    int sockfd;
+    struct sockaddr_in server_addr;
+
+    char buffer[BUFFER_SIZE] = "REQUEST";
+
+    sockfd = socket(AF_INET, SOCK_DGRAM, 0);
+
+    if(sockfd < 0)
+    {
+        perror("Socket Creation Failed");
+        exit(EXIT_FAILURE);
+    }
+
+    memset(&server_addr, 0, sizeof(server_addr));
+
+    server_addr.sin_family = AF_INET;
+    server_addr.sin_port = htons(PORT);
+
+    inet_pton(AF_INET,
+              "127.0.0.1",
+              &server_addr.sin_addr);
+
+    sendto(sockfd,
+           buffer,
+           strlen(buffer),
+           0,
+           (struct sockaddr *)&server_addr,
+           sizeof(server_addr));
+
+    memset(buffer, 0, BUFFER_SIZE);
+
+    recvfrom(sockfd,
+             buffer,
+             BUFFER_SIZE,
+             0,
+             NULL,
+             NULL);
+
+    printf("Received Date & Time:\n%s\n", buffer);
+
+    close(sockfd);
+
+    return 0;
+}
+
+
+
+
+
+gcc server.c -o server
+gcc client.c -o client

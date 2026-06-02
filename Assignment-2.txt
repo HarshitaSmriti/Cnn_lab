@@ -1,0 +1,203 @@
+COMPUTER NETWORK LAB
+
+ASSIGNMENT 2
+
+TITLE:
+TCP Server for Specific Client Connection
+
+AIM:
+To establish communication between a TCP server and a specific client by allowing access only to an authorized client IP address.
+
+SERVER PROGRAM (server.c)
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+
+#define PORT 8080
+#define BUFFER_SIZE 1024
+
+int main()
+{
+    int server_fd, client_socket;
+    struct sockaddr_in server_addr, client_addr;
+    socklen_t addr_size;
+
+    char buffer[BUFFER_SIZE];
+    char allowed_ip[] = "127.0.0.1";
+
+    server_fd = socket(AF_INET, SOCK_STREAM, 0);
+
+    if(server_fd < 0)
+    {
+        perror("Socket Creation Failed");
+        exit(EXIT_FAILURE);
+    }
+
+    server_addr.sin_family = AF_INET;
+    server_addr.sin_addr.s_addr = INADDR_ANY;
+    server_addr.sin_port = htons(PORT);
+
+    bind(server_fd,
+         (struct sockaddr *)&server_addr,
+         sizeof(server_addr));
+
+    listen(server_fd, 5);
+
+    printf("Server Listening on Port %d...\n", PORT);
+
+    addr_size = sizeof(client_addr);
+
+    client_socket = accept(server_fd,
+                          (struct sockaddr *)&client_addr,
+                          &addr_size);
+
+    char client_ip[INET_ADDRSTRLEN];
+
+    inet_ntop(AF_INET,
+              &client_addr.sin_addr,
+              client_ip,
+              INET_ADDRSTRLEN);
+
+    printf("Client IP: %s\n", client_ip);
+
+    if(strcmp(client_ip, allowed_ip) != 0)
+    {
+        printf("Connection Rejected\n");
+
+        close(client_socket);
+        close(server_fd);
+
+        return 0;
+    }
+
+    printf("Connection Accepted\n");
+
+    while(1)
+    {
+        memset(buffer, 0, BUFFER_SIZE);
+
+        read(client_socket, buffer, BUFFER_SIZE);
+
+        printf("Client: %s\n", buffer);
+
+        if(strcmp(buffer, "exit") == 0)
+            break;
+
+        printf("Server: ");
+
+        fgets(buffer, BUFFER_SIZE, stdin);
+
+        buffer[strcspn(buffer, "\n")] = '\0';
+
+        send(client_socket,
+             buffer,
+             strlen(buffer),
+             0);
+
+        if(strcmp(buffer, "exit") == 0)
+            break;
+    }
+
+    close(client_socket);
+    close(server_fd);
+
+    return 0;
+}
+```
+
+CLIENT PROGRAM (client.c)
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+
+#define PORT 8080
+#define BUFFER_SIZE 1024
+
+int main()
+{
+    int sock;
+    struct sockaddr_in server_addr;
+    char buffer[BUFFER_SIZE];
+
+    sock = socket(AF_INET, SOCK_STREAM, 0);
+
+    server_addr.sin_family = AF_INET;
+    server_addr.sin_port = htons(PORT);
+
+    inet_pton(AF_INET,
+              "127.0.0.1",
+              &server_addr.sin_addr);
+
+    connect(sock,
+           (struct sockaddr *)&server_addr,
+           sizeof(server_addr));
+
+    printf("Connected to Server\n");
+
+    while(1)
+    {
+        printf("Client: ");
+
+        fgets(buffer, BUFFER_SIZE, stdin);
+
+        buffer[strcspn(buffer, "\n")] = '\0';
+
+        send(sock,
+             buffer,
+             strlen(buffer),
+             0);
+
+        if(strcmp(buffer, "exit") == 0)
+            break;
+
+        memset(buffer, 0, BUFFER_SIZE);
+
+        read(sock, buffer, BUFFER_SIZE);
+
+        printf("Server: %s\n", buffer);
+
+        if(strcmp(buffer, "exit") == 0)
+            break;
+    }
+
+    close(sock);
+
+    return 0;
+}
+```
+
+COMPILATION:
+
+gcc server.c -o server
+
+gcc client.c -o client
+
+EXECUTION:
+
+Terminal 1:
+
+./server
+
+Terminal 2:
+
+./client
+
+SAMPLE OUTPUT:
+
+Server Listening on Port 8080...
+Client IP: 127.0.0.1
+Connection Accepted
+
+Client: Hello
+Server: Hi
+
+RESULT:
+The TCP server successfully verified the client's IP address and established communication only with the authorized client.
